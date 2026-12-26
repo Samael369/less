@@ -40,11 +40,18 @@ npx eas-cli submit --platform ios --profile testflight
 | `less_pinned_shortcuts` | JSON (`[{ id, label, position }]`) | Pinned Home shortcuts in display order |
 | `less_shield_enabled` | `Bool` | Global ManagedSettings shield toggle |
 
-## 4. Next SwiftUI Extension Targets (Xcode / macOS)
+## 4. Windows-Only Workflow & Extension Targets (`@bacons/apple-targets`)
 
-To complete full OS parity on iOS, add these app extension targets sharing `group.app.less.launcher`:
+No local macOS or Xcode setup is required:
+
+- **Local (Windows):** Edit TypeScript and Swift files and run `npx tsc --noEmit`.
+- **Swift / CocoaPods CI:** Push to GitHub and let [.github/workflows/ios-ci.yml](./.github/workflows/ios-ci.yml) run `expo prebuild --platform ios`, `pod install`, and an unsigned Simulator build on `macos-latest`.
+- **TestFlight builds:** Run `eas-cli build` and `eas-cli submit` in the cloud from PowerShell.
+- **v1 locked-in defaults:** Curated **Shortcuts** directory tab enabled; **Gentle** OS Shield mode (`Close App` + `Stay focused`).
+
+To add the iOS app extension targets without opening Xcode, author plain `.swift` + `expo-target.config.js` files under `targets/` and wire them with **`@bacons/apple-targets`** (generated automatically during `expo prebuild` / EAS Build), sharing `group.app.less.launcher`:
 
 1. **WidgetKit Extension (`LessWidget`):** Large Home Screen widget rendering clock, Gregorian/Jalali dates, and `less_pinned_shortcuts` using `less_theme_tokens`.
 2. **DeviceActivityReport Extension (`LessUsageReport`):** Sandboxed SwiftUI view rendering 24h / 7d / 30d totals and bar charts on the Usage screen (Apple does not expose raw per-app usage totals to JS).
-3. **ShieldConfiguration Extension (`LessShieldConfig`):** Customizes the system block screen presented when opening a shielded app/category/website, styled with `less_theme_tokens`.
+3. **ShieldConfiguration Extension (`LessShieldConfig`):** Customizes the system block screen (Gentle mode) presented when opening a shielded app/category/website, styled with `less_theme_tokens`.
 4. **DeviceActivityMonitor Extension (`LessActivityMonitor`):** Applies `ManagedSettingsStore` shields when daily schedules or `FamilyActivityPicker` thresholds are reached.
