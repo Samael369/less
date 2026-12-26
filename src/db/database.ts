@@ -52,5 +52,13 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
       last_time_used_ms INTEGER NOT NULL,
       PRIMARY KEY (date_key, package_name)
     );
+
+    CREATE TABLE IF NOT EXISTS shortcuts (
+      id TEXT PRIMARY KEY NOT NULL,
+      label TEXT NOT NULL,
+      url_scheme TEXT NOT NULL,
+      is_custom INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL
+    );
   `);
 }
