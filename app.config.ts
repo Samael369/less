@@ -18,10 +18,32 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
     softwareKeyboardLayoutMode: "resize",
   },
+  ios: {
+    bundleIdentifier: "app.less.launcher",
+    buildNumber: "1",
+    supportsTablet: false,
+    infoPlist: {
+      LSApplicationQueriesSchemes: [
+        "sms",
+        "tel",
+        "mobilenotes",
+        "maps",
+        "message",
+        "calshow",
+        "instagram",
+        "youtube",
+        "tg",
+        "spotify",
+        "notion",
+        "shortcuts",
+      ],
+    },
+  },
   plugins: [
     "expo-router",
     "expo-sqlite",
     "./plugins/withLauncherManifest",
+    "./plugins/withIosLessConfig",
   ],
   experiments: {
     typedRoutes: true,
