@@ -1,0 +1,8 @@
+{
+  "name": "less-ios-screentime",
+  "version": "0.1.0",
+  "description": "Local Expo native module for iOS Screen Time (FamilyControls/ManagedSettings) and App Group sync in Less",
+  "main": "index.ts",
+  "types": "index.ts",
+  "private": true
+}
