@@ -2,6 +2,8 @@ export interface InstalledApp {
   packageName: string;
   label: string;
   isSystemApp: boolean;
+  urlScheme?: string;
+  isCustom?: boolean;
 }
 
 export interface FavoriteApp {

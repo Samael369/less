@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { Alert } from "react-native";
+import { Alert, Platform } from "react-native";
 import { create } from "zustand";
 import {
   addFavorite,
@@ -9,10 +9,15 @@ import {
   removeFavorite,
   unhidePackage,
 } from "@/db/launcherRepository";
+import {
+  addCustomShortcut as createCustomShortcut,
+  deleteCustomShortcut,
+} from "@/db/shortcutsRepository";
 import { launcherClient } from "@/features/launcher/launcherClient";
 import type { FavoriteApp, InstalledApp } from "@/features/launcher/types";
 import { formatMinutes } from "@/features/usage/formatDuration";
 import { useRestrictionsStore } from "@/store/useRestrictionsStore";
+import { useScreenTimeStore } from "@/store/useScreenTimeStore";
 import { useUsageStore } from "@/store/useUsageStore";
 
 interface LauncherState {
@@ -28,8 +33,16 @@ interface LauncherState {
   unpinApp: (packageName: string) => Promise<void>;
   hideApp: (packageName: string) => Promise<void>;
   unhideApp: (packageName: string) => Promise<void>;
+  addCustomShortcut: (label: string, urlScheme: string) => Promise<boolean>;
+  removeCustomShortcut: (id: string) => Promise<void>;
   launchApp: (packageName: string) => Promise<boolean>;
   requestDefaultLauncher: () => Promise<void>;
+}
+
+function syncFavoritesIfIos(favorites: FavoriteApp[]): void {
+  if (Platform.OS === "ios") {
+    void useScreenTimeStore.getState().syncShortcuts(favorites);
+  }
 }
 
 export const useLauncherStore = create<LauncherState>((set, get) => ({
@@ -66,6 +79,7 @@ export const useLauncherStore = create<LauncherState>((set, get) => ({
         isLoading: false,
         hasLoaded: true,
       });
+      syncFavoritesIfIos(activeFavorites);
     } catch {
       set({ isLoading: false, hasLoaded: true });
     }
@@ -80,12 +94,14 @@ export const useLauncherStore = create<LauncherState>((set, get) => ({
     await addFavorite(app.packageName, app.label);
     const favorites = await listFavorites();
     set({ favorites });
+    syncFavoritesIfIos(favorites);
   },
 
   unpinApp: async (packageName) => {
     await removeFavorite(packageName);
     const favorites = await listFavorites();
     set({ favorites });
+    syncFavoritesIfIos(favorites);
   },
 
   hideApp: async (packageName) => {
@@ -95,12 +111,43 @@ export const useLauncherStore = create<LauncherState>((set, get) => ({
       listFavorites(),
     ]);
     set({ hiddenPackages, favorites });
+    syncFavoritesIfIos(favorites);
   },
 
   unhideApp: async (packageName) => {
     await unhidePackage(packageName);
     const hiddenPackages = await listHiddenPackages();
     set({ hiddenPackages });
+  },
+
+  addCustomShortcut: async (label, urlScheme) => {
+    try {
+      const created = await createCustomShortcut(label, urlScheme);
+      await addFavorite(created.id, created.label);
+      const [installedApps, favorites] = await Promise.all([
+        launcherClient.getInstalledApps(),
+        listFavorites(),
+      ]);
+      set({ installedApps, favorites });
+      syncFavoritesIfIos(favorites);
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  removeCustomShortcut: async (id) => {
+    try {
+      await deleteCustomShortcut(id);
+      const [installedApps, favorites] = await Promise.all([
+        launcherClient.getInstalledApps(),
+        listFavorites(),
+      ]);
+      set({ installedApps, favorites });
+      syncFavoritesIfIos(favorites);
+    } catch {
+      // Non-fatal if deletion fails
+    }
   },
 
   launchApp: async (packageName) => {
