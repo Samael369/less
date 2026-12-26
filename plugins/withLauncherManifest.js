@@ -1,4 +1,4 @@
-import { withAndroidManifest, type ConfigPlugin } from "@expo/config-plugins";
+const { withAndroidManifest } = require("@expo/config-plugins");
 
 /**
  * Configures Less as an Android Home launcher candidate and declares
@@ -6,8 +6,10 @@ import { withAndroidManifest, type ConfigPlugin } from "@expo/config-plugins";
  *
  * UsageStatsManager / overlay permissions are intentionally deferred to
  * Phases 2 and 3 so Phase 1 requests only what the launcher needs.
+ *
+ * @type {import("@expo/config-plugins").ConfigPlugin}
  */
-const withLauncherManifest: ConfigPlugin = (config) => {
+const withLauncherManifest = (config) => {
   return withAndroidManifest(config, (mod) => {
     const manifest = mod.modResults.manifest;
 
@@ -64,4 +66,4 @@ const withLauncherManifest: ConfigPlugin = (config) => {
   });
 };
 
-export default withLauncherManifest;
+module.exports = withLauncherManifest;

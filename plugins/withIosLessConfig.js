@@ -1,4 +1,4 @@
-import { withEntitlementsPlist, type ConfigPlugin } from "@expo/config-plugins";
+const { withEntitlementsPlist } = require("@expo/config-plugins");
 
 const APP_GROUP_ID = "group.app.less.launcher";
 
@@ -8,13 +8,15 @@ const APP_GROUP_ID = "group.app.less.launcher";
  *
  * Family Controls is gated behind LESS_ENABLE_FAMILY_CONTROLS=1 so early
  * TestFlight builds can sign cleanly while awaiting Apple's entitlement approval.
+ *
+ * @type {import("@expo/config-plugins").ConfigPlugin}
  */
-const withIosLessConfig: ConfigPlugin = (config) => {
+const withIosLessConfig = (config) => {
   return withEntitlementsPlist(config, (mod) => {
     const existingGroups = Array.isArray(
       mod.modResults["com.apple.security.application-groups"],
     )
-      ? (mod.modResults["com.apple.security.application-groups"] as string[])
+      ? mod.modResults["com.apple.security.application-groups"]
       : [];
 
     if (!existingGroups.includes(APP_GROUP_ID)) {
@@ -32,4 +34,4 @@ const withIosLessConfig: ConfigPlugin = (config) => {
   });
 };
 
-export default withIosLessConfig;
+module.exports = withIosLessConfig;

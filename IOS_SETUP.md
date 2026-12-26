@@ -28,7 +28,7 @@ npx eas-cli submit --platform ios --profile testflight
    LESS_ENABLE_FAMILY_CONTROLS=1 npx eas-cli build --platform ios --profile testflight
    ```
 
-   [plugins/withIosLessConfig.ts](./plugins/withIosLessConfig.ts) automatically injects `com.apple.developer.family-controls: true` alongside App Group `group.app.less.launcher`.
+   [plugins/withIosLessConfig.js](./plugins/withIosLessConfig.js) automatically injects `com.apple.developer.family-controls: true` alongside App Group `group.app.less.launcher`.
 
 ## 3. Shared App Group Storage Contract
 
