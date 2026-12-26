@@ -5,6 +5,7 @@ import {
   FlatList,
   KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -22,10 +23,12 @@ import {
 } from "@/features/usage/formatDuration";
 import { useLauncherStore } from "@/store/useLauncherStore";
 import { useRestrictionsStore } from "@/store/useRestrictionsStore";
+import { useScreenTimeStore } from "@/store/useScreenTimeStore";
 import { useUsageStore } from "@/store/useUsageStore";
 import { spacing, typography, type ThemePalette } from "@/theme/tokens";
 import { useTheme } from "@/theme/useTheme";
 
+const IS_IOS = Platform.OS === "ios";
 const ROW_HEIGHT = 52;
 
 const PRESET_MINUTES: { label: string; value: number | null }[] = [
@@ -93,14 +96,20 @@ export default function LimitsScreen() {
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState("");
   const [editingApp, setEditingApp] = useState<InstalledApp | null>(null);
+  const [editMode, setEditMode] = useState<"limited" | "blocked">("limited");
   const [customMinutes, setCustomMinutes] = useState("");
 
   const installedApps = useLauncherStore((s) => s.installedApps);
   const rules = useRestrictionsStore((s) => s.rules);
   const setDailyLimit = useRestrictionsStore((s) => s.setDailyLimit);
+  const setBlocked = useRestrictionsStore((s) => s.setBlocked);
   const todayByPackage = useUsageStore((s) => s.todayByPackage);
   const hasPermission = useUsageStore((s) => s.hasPermission);
   const loadTodayUsage = useUsageStore((s) => s.loadTodayUsage);
+  const screenTimeAuth = useScreenTimeStore((s) => s.authStatus);
+  const requestScreenTimeAuth = useScreenTimeStore(
+    (s) => s.requestAuthorization,
+  );
 
   useEffect(() => {
     void loadTodayUsage();
@@ -126,7 +135,9 @@ export default function LimitsScreen() {
 
   const openEditor = useCallback(
     (app: InstalledApp) => {
-      const existing = rules[app.packageName]?.dailyLimitMinutes ?? null;
+      const rule = rules[app.packageName];
+      setEditMode(rule?.mode === "blocked" ? "blocked" : "limited");
+      const existing = rule?.dailyLimitMinutes ?? null;
       setCustomMinutes(existing !== null ? String(existing) : "");
       setEditingApp(app);
     },
@@ -155,10 +166,20 @@ export default function LimitsScreen() {
 
   const renderItem = useCallback(
     ({ item }: { item: InstalledApp }) => {
-      const status = getRemainingInfo(
-        rules[item.packageName],
-        todayByPackage[item.packageName] ?? 0,
-      );
+      const rule = rules[item.packageName];
+      if (rule?.mode === "blocked") {
+        return (
+          <LimitRow
+            item={item}
+            remainingText="Blocked"
+            isLimited
+            isExhausted
+            colors={colors}
+            onPress={openEditor}
+          />
+        );
+      }
+      const status = getRemainingInfo(rule, todayByPackage[item.packageName] ?? 0);
       return (
         <LimitRow
           item={item}
@@ -186,18 +207,56 @@ export default function LimitsScreen() {
     <SafeAreaView
       style={[styles.container, { backgroundColor: colors.background }]}
     >
-      <View style={styles.topRow}>
-        <Text style={[styles.title, { color: colors.textPrimary }]}>
-          Limits
-        </Text>
-        <Link href="/" asChild>
-          <Pressable style={styles.backButton} accessibilityRole="button">
-            <Text style={[styles.backText, { color: colors.textSecondary }]}>
-              Back
+      {IS_IOS ? (
+        <View style={styles.iosHeader}>
+          <Link href="/" asChild>
+            <Pressable style={styles.iosBackButton} accessibilityRole="button">
+              <Text style={[styles.backText, { color: colors.textSecondary }]}>
+                ‹ Less
+              </Text>
+            </Pressable>
+          </Link>
+          <Text style={[styles.title, { color: colors.textPrimary }]}>
+            Limits
+          </Text>
+        </View>
+      ) : (
+        <View style={styles.topRow}>
+          <Text style={[styles.title, { color: colors.textPrimary }]}>
+            Limits
+          </Text>
+          <Link href="/" asChild>
+            <Pressable style={styles.backButton} accessibilityRole="button">
+              <Text style={[styles.backText, { color: colors.textSecondary }]}>
+                Back
+              </Text>
+            </Pressable>
+          </Link>
+        </View>
+      )}
+
+      {IS_IOS && screenTimeAuth !== "approved" ? (
+        <Pressable
+          style={[
+            styles.stBanner,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+          onPress={() => void requestScreenTimeAuth()}
+          accessibilityRole="button"
+        >
+          <View style={styles.stBannerCopy}>
+            <Text style={[styles.stBannerTitle, { color: colors.textPrimary }]}>
+              Screen Time access needed
             </Text>
-          </Pressable>
-        </Link>
-      </View>
+            <Text style={[styles.stBannerBody, { color: colors.textMuted }]}>
+              Enable Family Controls for OS-level shielding.
+            </Text>
+          </View>
+          <Text style={[styles.stBannerAction, { color: colors.accent }]}>
+            Allow
+          </Text>
+        </Pressable>
+      ) : null}
 
       <TextInput
         style={[
@@ -252,31 +311,89 @@ export default function LimitsScreen() {
             style={styles.modalBackdrop}
             onPress={() => setEditingApp(null)}
           >
-            <Pressable
-              style={[
-                styles.modalSheet,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                  paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.lg,
-                },
-              ]}
-              onPress={(e) => e.stopPropagation()}
-            >
-            <Text
-              style={[styles.modalTitle, { color: colors.textPrimary }]}
-              numberOfLines={1}
-            >
-              {editingApp?.label}
-            </Text>
-            <Text style={[styles.modalSubtitle, { color: colors.textMuted }]}>
-              {editingApp &&
-              rules[editingApp.packageName]?.dailyLimitMinutes != null
-                ? `Current limit: ${formatMinutes(
-                    rules[editingApp.packageName]!.dailyLimitMinutes!,
-                  )} / day`
-                : "Currently unlimited"}
-            </Text>
+              <Pressable
+                style={[
+                  styles.modalSheet,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                    paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.lg,
+                  },
+                ]}
+                onPress={(e) => e.stopPropagation()}
+              >
+                {IS_IOS ? (
+                  <View
+                    style={[
+                      styles.grabber,
+                      { backgroundColor: colors.textMuted },
+                    ]}
+                  />
+                ) : null}
+                <Text
+                  style={[styles.modalTitle, { color: colors.textPrimary }]}
+                  numberOfLines={1}
+                >
+                  {editingApp?.label}
+                </Text>
+                <Text style={[styles.modalSubtitle, { color: colors.textMuted }]}>
+                  {editingApp && rules[editingApp.packageName]?.mode === "blocked"
+                    ? "Currently blocked"
+                    : editingApp &&
+                        rules[editingApp.packageName]?.dailyLimitMinutes != null
+                      ? `Current limit: ${formatMinutes(
+                          rules[editingApp.packageName]!.dailyLimitMinutes!,
+                        )} / day`
+                      : "Currently unlimited"}
+                </Text>
+
+                {IS_IOS ? (
+                  <View
+                    style={[
+                      styles.modeSegment,
+                      {
+                        backgroundColor: colors.background,
+                        borderColor: colors.border,
+                      },
+                    ]}
+                  >
+                    {(["limited", "blocked"] as const).map((modeId) => {
+                      const active = editMode === modeId;
+                      return (
+                        <Pressable
+                          key={modeId}
+                          style={[
+                            styles.modeOption,
+                            active && {
+                              backgroundColor: colors.invertedBackground,
+                            },
+                          ]}
+                          onPress={() => {
+                            setEditMode(modeId);
+                            if (modeId === "blocked" && editingApp) {
+                              void setBlocked(editingApp.packageName, true);
+                              setEditingApp(null);
+                            }
+                          }}
+                          accessibilityRole="button"
+                        >
+                          <Text
+                            style={[
+                              styles.modeOptionText,
+                              {
+                                color: active
+                                  ? colors.invertedText
+                                  : colors.textSecondary,
+                              },
+                            ]}
+                          >
+                            {modeId === "limited" ? "Daily limit" : "Block now"}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                ) : null}
 
             <View style={styles.presetGrid}>
               {PRESET_MINUTES.map((preset) => {
@@ -362,6 +479,40 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
   },
+  iosHeader: {
+    marginBottom: spacing.md,
+  },
+  iosBackButton: {
+    minHeight: 44,
+    justifyContent: "center",
+    alignSelf: "flex-start",
+    paddingRight: spacing.md,
+  },
+  stBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+    gap: spacing.sm,
+  },
+  stBannerCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  stBannerTitle: {
+    ...typography.body,
+    fontWeight: "500",
+  },
+  stBannerBody: {
+    ...typography.caption,
+  },
+  stBannerAction: {
+    ...typography.body,
+    fontWeight: "600",
+  },
   topRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -423,11 +574,35 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   modalSheet: {
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
     borderTopWidth: StyleSheet.hairlineWidth,
     padding: spacing.lg,
     gap: spacing.md,
+  },
+  grabber: {
+    width: 36,
+    height: 5,
+    borderRadius: 3,
+    alignSelf: "center",
+    opacity: 0.3,
+    marginBottom: -spacing.xs,
+  },
+  modeSegment: {
+    flexDirection: "row",
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: 3,
+  },
+  modeOption: {
+    flex: 1,
+    paddingVertical: spacing.sm,
+    borderRadius: 8,
+    alignItems: "center",
+  },
+  modeOptionText: {
+    ...typography.body,
+    fontWeight: "500",
   },
   modalTitle: {
     ...typography.title,

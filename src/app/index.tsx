@@ -2,6 +2,7 @@ import { Link } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
   Alert,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -17,6 +18,7 @@ import { formatJalaliDate } from "@/lib/jalali";
 import { useLauncherStore } from "@/store/useLauncherStore";
 import { usePreferencesStore } from "@/store/usePreferencesStore";
 import { useRestrictionsStore } from "@/store/useRestrictionsStore";
+import { useScreenTimeStore } from "@/store/useScreenTimeStore";
 import { useUsageStore } from "@/store/useUsageStore";
 import { spacing, typography } from "@/theme/tokens";
 import { useTheme } from "@/theme/useTheme";
@@ -52,6 +54,11 @@ export default function HomeScreen() {
 
   const rules = useRestrictionsStore((s) => s.rules);
   const todayByPackage = useUsageStore((s) => s.todayByPackage);
+  const screenTimeAuth = useScreenTimeStore((s) => s.authStatus);
+  const isShieldEnabled = useScreenTimeStore((s) => s.isShieldEnabled);
+  const isIos = Platform.OS === "ios";
+  const ruleCount = Object.keys(rules).length;
+  const shieldActive = isShieldEnabled && screenTimeAuth === "approved";
 
   const { colors } = useTheme();
   const [now, setNow] = useState(() => new Date());
@@ -127,6 +134,41 @@ export default function HomeScreen() {
               {formatJalaliDate(now)}
             </Text>
           </Pressable>
+        ) : null}
+
+        {isIos ? (
+          <Link href="/limits" asChild>
+            <Pressable
+              style={[
+                styles.shieldPill,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                },
+              ]}
+              accessibilityRole="button"
+            >
+              <View
+                style={[
+                  styles.shieldDot,
+                  {
+                    backgroundColor: shieldActive
+                      ? colors.accent
+                      : colors.textMuted,
+                  },
+                ]}
+              />
+              <Text
+                style={[styles.shieldText, { color: colors.textSecondary }]}
+              >
+                {shieldActive
+                  ? `Shield active · ${ruleCount} ${ruleCount === 1 ? "rule" : "rules"}`
+                  : screenTimeAuth === "approved"
+                    ? "Shield paused"
+                    : "Screen Time needed"}
+              </Text>
+            </Pressable>
+          </Link>
         ) : null}
       </View>
 
@@ -214,7 +256,7 @@ export default function HomeScreen() {
           <Link href="/apps" asChild>
             <Pressable style={styles.navButton} accessibilityRole="button">
               <Text style={[styles.navText, { color: colors.textPrimary }]}>
-                Apps
+                {isIos ? "Shortcuts" : "Apps"}
               </Text>
             </Pressable>
           </Link>
@@ -268,6 +310,26 @@ const styles = StyleSheet.create({
   },
   clock: {
     ...typography.clock,
+    fontVariant: ["tabular-nums"],
+  },
+  shieldPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    marginTop: spacing.sm + 2,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  shieldDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+  },
+  shieldText: {
+    ...typography.caption,
+    fontVariant: ["tabular-nums"],
   },
   date: {
     ...typography.body,

@@ -1,6 +1,7 @@
 import { Link } from "expo-router";
 import { useMemo } from "react";
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,8 +12,11 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLauncherStore } from "@/store/useLauncherStore";
 import { usePreferencesStore } from "@/store/usePreferencesStore";
+import { useScreenTimeStore } from "@/store/useScreenTimeStore";
 import { spacing, themeList, typography } from "@/theme/tokens";
 import { useTheme } from "@/theme/useTheme";
+
+const IS_IOS = Platform.OS === "ios";
 
 export default function SettingsScreen() {
   const use24HourClock = usePreferencesStore((s) => s.use24HourClock);
@@ -36,6 +40,13 @@ export default function SettingsScreen() {
   );
   const unhideApp = useLauncherStore((s) => s.unhideApp);
 
+  const screenTimeAuth = useScreenTimeStore((s) => s.authStatus);
+  const isShieldEnabled = useScreenTimeStore((s) => s.isShieldEnabled);
+  const requestScreenTimeAuth = useScreenTimeStore(
+    (s) => s.requestAuthorization,
+  );
+  const setShieldEnabled = useScreenTimeStore((s) => s.setShieldEnabled);
+
   const hiddenApps = useMemo(() => {
     const labelMap = new Map(installedApps.map((a) => [a.packageName, a.label]));
     return hiddenPackages.map((pkg) => ({
@@ -48,18 +59,33 @@ export default function SettingsScreen() {
     <SafeAreaView
       style={[styles.container, { backgroundColor: colors.background }]}
     >
-      <View style={styles.topRow}>
-        <Text style={[styles.title, { color: colors.textPrimary }]}>
-          Settings
-        </Text>
-        <Link href="/" asChild>
-          <Pressable style={styles.backButton} accessibilityRole="button">
-            <Text style={[styles.backText, { color: colors.textSecondary }]}>
-              Back
-            </Text>
-          </Pressable>
-        </Link>
-      </View>
+      {IS_IOS ? (
+        <View style={styles.iosHeader}>
+          <Link href="/" asChild>
+            <Pressable style={styles.iosBackButton} accessibilityRole="button">
+              <Text style={[styles.backText, { color: colors.textSecondary }]}>
+                ‹ Less
+              </Text>
+            </Pressable>
+          </Link>
+          <Text style={[styles.title, { color: colors.textPrimary }]}>
+            Settings
+          </Text>
+        </View>
+      ) : (
+        <View style={styles.topRow}>
+          <Text style={[styles.title, { color: colors.textPrimary }]}>
+            Settings
+          </Text>
+          <Link href="/" asChild>
+            <Pressable style={styles.backButton} accessibilityRole="button">
+              <Text style={[styles.backText, { color: colors.textSecondary }]}>
+                Back
+              </Text>
+            </Pressable>
+          </Link>
+        </View>
+      )}
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
@@ -139,30 +165,86 @@ export default function SettingsScreen() {
           </View>
         </View>
 
-        <View style={styles.section}>
-          <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>
-            Launcher
-          </Text>
-          <Pressable
-            style={[styles.row, { borderBottomColor: colors.border }]}
-            onPress={() => void requestDefaultLauncher()}
-            accessibilityRole="button"
-          >
-            <View style={styles.rowCopy}>
-              <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>
-                Default home app
-              </Text>
-              <Text style={[styles.rowSublabel, { color: colors.textMuted }]}>
-                {isDefaultLauncher
-                  ? "Less is set as your default launcher."
-                  : "Tap to replace your current home screen."}
-              </Text>
-            </View>
-            <Text style={[styles.rowValue, { color: colors.textSecondary }]}>
-              {isDefaultLauncher ? "Active" : "Set"}
+        {IS_IOS ? (
+          <View style={styles.section}>
+            <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>
+              iOS Setup
             </Text>
-          </Pressable>
-        </View>
+            <Pressable
+              style={[styles.row, { borderBottomColor: colors.border }]}
+              onPress={() => void requestScreenTimeAuth()}
+              accessibilityRole="button"
+            >
+              <View style={styles.rowCopy}>
+                <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>
+                  Screen Time access
+                </Text>
+                <Text style={[styles.rowSublabel, { color: colors.textMuted }]}>
+                  Required for Usage reports and OS-level shields.
+                </Text>
+              </View>
+              <Text
+                style={[
+                  styles.rowValue,
+                  {
+                    color:
+                      screenTimeAuth === "approved"
+                        ? colors.accent
+                        : colors.textSecondary,
+                  },
+                ]}
+              >
+                {screenTimeAuth === "approved"
+                  ? "Active"
+                  : screenTimeAuth === "denied"
+                    ? "Denied"
+                    : "Enable"}
+              </Text>
+            </Pressable>
+
+            <View style={[styles.row, { borderBottomColor: colors.border }]}>
+              <View style={styles.rowCopy}>
+                <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>
+                  Active shield
+                </Text>
+                <Text style={[styles.rowSublabel, { color: colors.textMuted }]}>
+                  Enforces ManagedSettings rules system-wide.
+                </Text>
+              </View>
+              <Switch
+                value={isShieldEnabled}
+                onValueChange={(value) => void setShieldEnabled(value)}
+                trackColor={{ false: colors.border, true: colors.accent }}
+                thumbColor={colors.textPrimary}
+              />
+            </View>
+          </View>
+        ) : (
+          <View style={styles.section}>
+            <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>
+              Launcher
+            </Text>
+            <Pressable
+              style={[styles.row, { borderBottomColor: colors.border }]}
+              onPress={() => void requestDefaultLauncher()}
+              accessibilityRole="button"
+            >
+              <View style={styles.rowCopy}>
+                <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>
+                  Default home app
+                </Text>
+                <Text style={[styles.rowSublabel, { color: colors.textMuted }]}>
+                  {isDefaultLauncher
+                    ? "Less is set as your default launcher."
+                    : "Tap to replace your current home screen."}
+                </Text>
+              </View>
+              <Text style={[styles.rowValue, { color: colors.textSecondary }]}>
+                {isDefaultLauncher ? "Active" : "Set"}
+              </Text>
+            </Pressable>
+          </View>
+        )}
 
         <View style={styles.section}>
           <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>
@@ -211,24 +293,26 @@ export default function SettingsScreen() {
             />
           </View>
 
-          <View style={[styles.row, { borderBottomColor: colors.border }]}>
-            <View style={styles.rowCopy}>
-              <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>
-                Hide status bar
-              </Text>
-              <Text style={[styles.rowSublabel, { color: colors.textMuted }]}>
-                Hides the system bar inside Less only. Swipe down to peek.
-              </Text>
+          {!IS_IOS ? (
+            <View style={[styles.row, { borderBottomColor: colors.border }]}>
+              <View style={styles.rowCopy}>
+                <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>
+                  Hide status bar
+                </Text>
+                <Text style={[styles.rowSublabel, { color: colors.textMuted }]}>
+                  Hides the system bar inside Less only. Swipe down to peek.
+                </Text>
+              </View>
+              <Switch
+                value={hideStatusBar}
+                onValueChange={(value) =>
+                  void updatePreferences({ hideStatusBar: value })
+                }
+                trackColor={{ false: colors.border, true: colors.accent }}
+                thumbColor={colors.textPrimary}
+              />
             </View>
-            <Switch
-              value={hideStatusBar}
-              onValueChange={(value) =>
-                void updatePreferences({ hideStatusBar: value })
-              }
-              trackColor={{ false: colors.border, true: colors.accent }}
-              thumbColor={colors.textPrimary}
-            />
-          </View>
+          ) : null}
 
           <View style={[styles.row, { borderBottomColor: colors.border }]}>
             <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>
@@ -262,7 +346,7 @@ export default function SettingsScreen() {
           </Pressable>
         </View>
 
-        {hiddenApps.length > 0 ? (
+        {!IS_IOS && hiddenApps.length > 0 ? (
           <View style={styles.section}>
             <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>
               Hidden apps
@@ -292,8 +376,9 @@ export default function SettingsScreen() {
             Privacy
           </Text>
           <Text style={[styles.note, { color: colors.textMuted }]}>
-            Less stores all favorites, hidden apps, and preferences locally on
-            this device. No accounts, analytics, or network sync.
+            {IS_IOS
+              ? "Less stores shortcuts, theme tokens, and rules locally on this iPhone via SQLite & App Group storage. Screen Time data stays inside Apple's sandboxed extensions. No accounts, analytics, or network sync."
+              : "Less stores all favorites, hidden apps, and preferences locally on this device. No accounts, analytics, or network sync."}
           </Text>
         </View>
       </ScrollView>
@@ -306,6 +391,15 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
+  },
+  iosHeader: {
+    marginBottom: spacing.lg,
+  },
+  iosBackButton: {
+    minHeight: 44,
+    justifyContent: "center",
+    alignSelf: "flex-start",
+    paddingRight: spacing.md,
   },
   topRow: {
     flexDirection: "row",

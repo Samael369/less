@@ -3,6 +3,7 @@ import { memo, useCallback, useEffect, useMemo } from "react";
 import {
   AppState,
   FlatList,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -13,6 +14,7 @@ import { formatDuration } from "@/features/usage/formatDuration";
 import type { AppUsageSummary } from "@/features/usage/types";
 import { isNativeUsageAvailable } from "@/features/usage/usageClient";
 import { useLauncherStore } from "@/store/useLauncherStore";
+import { useScreenTimeStore } from "@/store/useScreenTimeStore";
 import { useUsageStore, type UsageRange } from "@/store/useUsageStore";
 import { spacing, typography, type ThemePalette } from "@/theme/tokens";
 import { useTheme } from "@/theme/useTheme";
@@ -63,6 +65,11 @@ export default function UsageScreen() {
   const loadUsage = useUsageStore((s) => s.loadUsage);
   const setRange = useUsageStore((s) => s.setRange);
   const openPermissionSettings = useUsageStore((s) => s.openPermissionSettings);
+  const screenTimeAuth = useScreenTimeStore((s) => s.authStatus);
+  const requestScreenTimeAuth = useScreenTimeStore(
+    (s) => s.requestAuthorization,
+  );
+  const isIos = Platform.OS === "ios";
 
   useEffect(() => {
     void loadUsage();
@@ -121,16 +128,33 @@ export default function UsageScreen() {
     <SafeAreaView
       style={[styles.container, { backgroundColor: colors.background }]}
     >
-      <View style={styles.topRow}>
-        <Text style={[styles.title, { color: colors.textPrimary }]}>Usage</Text>
-        <Link href="/" asChild>
-          <Pressable style={styles.backButton} accessibilityRole="button">
-            <Text style={[styles.backText, { color: colors.textSecondary }]}>
-              Back
-            </Text>
-          </Pressable>
-        </Link>
-      </View>
+      {isIos ? (
+        <View style={styles.iosHeader}>
+          <Link href="/" asChild>
+            <Pressable style={styles.iosBackButton} accessibilityRole="button">
+              <Text style={[styles.backText, { color: colors.textSecondary }]}>
+                ‹ Less
+              </Text>
+            </Pressable>
+          </Link>
+          <Text style={[styles.title, { color: colors.textPrimary }]}>
+            Usage
+          </Text>
+        </View>
+      ) : (
+        <View style={styles.topRow}>
+          <Text style={[styles.title, { color: colors.textPrimary }]}>
+            Usage
+          </Text>
+          <Link href="/" asChild>
+            <Pressable style={styles.backButton} accessibilityRole="button">
+              <Text style={[styles.backText, { color: colors.textSecondary }]}>
+                Back
+              </Text>
+            </Pressable>
+          </Link>
+        </View>
+      )}
 
       <View
         style={[
@@ -168,7 +192,58 @@ export default function UsageScreen() {
         })}
       </View>
 
-      {!isNativeUsageAvailable ? (
+      {isIos ? (
+        screenTimeAuth !== "approved" ? (
+          <View
+            style={[
+              styles.noticeCard,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <Text style={[styles.noticeTitle, { color: colors.textPrimary }]}>
+              Screen Time access required
+            </Text>
+            <Text style={[styles.noticeBody, { color: colors.textMuted }]}>
+              Less uses Apple&apos;s Family Controls and DeviceActivityReport to
+              display usage on-device. Raw usage stays inside Apple&apos;s
+              sandbox.
+            </Text>
+            <Pressable
+              style={[
+                styles.permissionButton,
+                { backgroundColor: colors.accent },
+              ]}
+              onPress={() => void requestScreenTimeAuth()}
+              accessibilityRole="button"
+            >
+              <Text
+                style={[
+                  styles.permissionButtonText,
+                  { color: colors.background },
+                ]}
+              >
+                Allow Screen Time
+              </Text>
+            </Pressable>
+          </View>
+        ) : (
+          <View
+            style={[
+              styles.noticeCard,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <Text style={[styles.noticeTitle, { color: colors.textPrimary }]}>
+              DeviceActivityReport extension pending
+            </Text>
+            <Text style={[styles.noticeBody, { color: colors.textMuted }]}>
+              Screen Time access is active. On iOS, Apple requires per-app usage
+              charts to render inside a sandboxed SwiftUI DeviceActivityReport
+              extension target added in Xcode.
+            </Text>
+          </View>
+        )
+      ) : !isNativeUsageAvailable ? (
         <View
           style={[
             styles.noticeCard,
@@ -349,6 +424,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
   },
+  iosHeader: {
+    marginBottom: spacing.md,
+  },
+  iosBackButton: {
+    minHeight: 44,
+    justifyContent: "center",
+    alignSelf: "flex-start",
+    paddingRight: spacing.md,
+  },
   topRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -418,6 +502,7 @@ const styles = StyleSheet.create({
   },
   totalValue: {
     ...typography.clock,
+    fontVariant: ["tabular-nums"],
   },
   totalLabel: {
     ...typography.caption,

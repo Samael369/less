@@ -11,6 +11,7 @@ interface RestrictionsState {
   isHydrated: boolean;
   hydrate: () => Promise<void>;
   setDailyLimit: (packageName: string, minutes: number | null) => Promise<void>;
+  setBlocked: (packageName: string, blocked: boolean) => Promise<void>;
 }
 
 export const useRestrictionsStore = create<RestrictionsState>((set, get) => ({
@@ -49,6 +50,37 @@ export const useRestrictionsStore = create<RestrictionsState>((set, get) => ({
       mode: "limited",
       dailyLimitMinutes: Math.round(minutes),
       warningMinutesBeforeLimit: 5,
+      updatedAt: Date.now(),
+    });
+    if (!parsed.success) return;
+
+    current[packageName] = parsed.data;
+    set({ rules: current });
+    try {
+      await upsertRestrictionRule(parsed.data);
+    } catch {
+      // Non-fatal in preview contexts without SQLite
+    }
+  },
+
+  setBlocked: async (packageName, blocked) => {
+    const current = { ...get().rules };
+    if (!blocked) {
+      delete current[packageName];
+      set({ rules: current });
+      try {
+        await deleteRestrictionRule(packageName);
+      } catch {
+        // Non-fatal in preview contexts without SQLite
+      }
+      return;
+    }
+
+    const parsed = AppRestrictionRuleSchema.safeParse({
+      packageName,
+      mode: "blocked",
+      dailyLimitMinutes: null,
+      warningMinutesBeforeLimit: 0,
       updatedAt: Date.now(),
     });
     if (!parsed.success) return;
